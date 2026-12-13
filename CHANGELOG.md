@@ -12,6 +12,16 @@ the notes of the version's GitHub Release.
 
 ### Added
 
-- First version of the Warmup integration, created from the Gladys JavaScript template.
+- Warmup 4IE thermostats read from the Warmup cloud: target temperature (settable), room, floor and air temperatures, and a schedule-mode switch.
+- `mode_changed` scene trigger, four scene actions (fixed temperature, temporary override, follow the schedule, frost protection or off) and a `thermostats` dashboard widget.
+- "Test the connection" button, documentation and manifest texts in English, French, German and Spanish, new cover image.
+
+### Changed
+
+- `@gladysassistant/integration-sdk` checked: already at the latest version (0.16.1).
+
+### Removed
+
+- The demo devices, Open-Meteo weather example and their tests from the template.
 
 [Unreleased]: https://github.com/gboulvin/gladys-warmup/commits/main
