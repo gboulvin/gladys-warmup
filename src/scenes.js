@@ -1,41 +1,54 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
-//
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
-// `gladys.onSceneAction(key, ...)`.
-//
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
-//
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// Scene actions: operations a scene author places in a scene. Each is declared
+// in the manifest `scene_actions` and handled here under the same `key`.
+// Handlers receive RESOLVED fields, return the declared scalar `outputs`, and
+// throw to fail this action only. They never fire scene events themselves.
 // -----------------------------------------------------------------------------
 
-import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
+import { findRoom } from './devices/index.js';
 
-const logger = createLogger({ name: 'scenes' });
+async function roomOf(gladys, { warmup, sync, config }, deviceId) {
+  if (warmup.rooms.length === 0) {
+    await sync.refresh({ force: true, pollFrequency: config.poll_frequency });
+  }
+  const room = findRoom(gladys, warmup.rooms, deviceId);
+  if (!room) throw new Error(`Unknown thermostat: ${deviceId}`);
+  return room;
+}
+
+// Re-read right after a command so Gladys shows the new state at once.
+async function applied(ctx, room) {
+  await ctx.sync.refresh({ force: true, pollFrequency: ctx.config.poll_frequency });
+  const fresh = ctx.warmup.rooms.find((r) => r.serial === room.serial) ?? room;
+  return { mode: fresh.runMode, target_temperature: fresh.targetTemperature };
+}
 
 export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
+  async set_target_temperature(gladys, ctx) {
+    const { device, temperature } = ctx.fields;
+    const room = await roomOf(gladys, ctx, device);
+    await ctx.warmup.setFixedTemperature(room, temperature);
+    return applied(ctx, room);
+  },
+
+  async set_override(gladys, ctx) {
+    const { device, temperature, duration } = ctx.fields;
+    const room = await roomOf(gladys, ctx, device);
+    await ctx.warmup.setOverride(room, temperature, duration ?? 60);
+    return applied(ctx, room);
+  },
+
+  async set_schedule(gladys, ctx) {
+    const room = await roomOf(gladys, ctx, ctx.fields.device);
+    await ctx.warmup.setSchedule(room);
+    return applied(ctx, room);
+  },
+
+  async set_location_mode(gladys, ctx) {
+    const { device, mode } = ctx.fields;
+    if (!['frost', 'off'].includes(mode)) throw new Error(`Unknown mode: ${mode}`);
+    const room = await roomOf(gladys, ctx, device);
+    await ctx.warmup.setLocationMode(room, mode);
+    return applied(ctx, room);
   },
 };
