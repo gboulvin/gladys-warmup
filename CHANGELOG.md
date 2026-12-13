@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
 ### Added
 
 - Warmup 4IE thermostats read from the Warmup cloud: target temperature (settable), room, floor and air temperatures, and a schedule-mode switch.
@@ -24,4 +26,5 @@ the notes of the version's GitHub Release.
 
 - The demo devices, Open-Meteo weather example and their tests from the template.
 
-[Unreleased]: https://github.com/gboulvin/gladys-warmup/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-warmup/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-warmup/releases/tag/v1.1.0
